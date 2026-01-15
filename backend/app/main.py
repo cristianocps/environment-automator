@@ -39,6 +39,6 @@ async def health_check():
     return {"status": "healthy"}
 
 
-# API v1 router will be added here
-# from app.api.v1 import api_router
-# app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+# Include API v1 router
+from app.api.v1.router import api_router
+app.include_router(api_router, prefix=settings.API_V1_PREFIX)

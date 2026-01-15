@@ -13,6 +13,11 @@ const routes = [
     component: () => import('./views/Login.vue')
   },
   {
+    path: '/auth/callback',
+    name: 'AuthCallback',
+    component: () => import('./views/AuthCallback.vue')
+  },
+  {
     path: '/dashboard',
     name: 'Dashboard',
     component: () => import('./views/Dashboard.vue'),

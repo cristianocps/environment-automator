@@ -20,8 +20,21 @@ const softwareService = {
   /**
    * Search software
    */
-  async searchSoftware(query) {
-    const response = await api.get('/software/search', { params: { q: query } })
+  async searchSoftware(query, params = {}) {
+    const response = await api.get('/software/search', {
+      params: {
+        q: query,
+        ...params
+      }
+    })
+    return response.data
+  },
+
+  /**
+   * Get software categories
+   */
+  async getCategories() {
+    const response = await api.get('/software/categories')
     return response.data
   },
 
