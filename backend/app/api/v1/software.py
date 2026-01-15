@@ -22,6 +22,7 @@ from app.schemas.software import (
     InstallationMethodUpdate,
     SoftwareTagResponse
 )
+from app.cache import Cache
 
 router = APIRouter(prefix="/software", tags=["software"])
 
@@ -37,7 +38,23 @@ async def list_curated_software(
 ):
     """
     List curated software catalog with pagination and filtering.
+    Cached for 5 minutes to improve performance.
     """
+    # Generate cache key
+    cache_key = Cache._generate_key(
+        "software:list",
+        page=page,
+        per_page=per_page,
+        category=category,
+        platform=platform
+    )
+
+    # Try to get from cache
+    cached_result = Cache.get(cache_key)
+    if cached_result is not None:
+        return cached_result
+
+    # Query database
     query = db.query(Software).filter(
         Software.is_curated == True,
         Software.is_active == True
@@ -63,13 +80,18 @@ async def list_curated_software(
     offset = (page - 1) * per_page
     items = query.offset(offset).limit(per_page).all()
 
-    return SoftwareListResponse(
+    result = SoftwareListResponse(
         items=items,
         total=total,
         page=page,
         per_page=per_page,
         total_pages=ceil(total / per_page) if total > 0 else 0
     )
+
+    # Cache the result for 5 minutes
+    Cache.set(cache_key, result, ttl=300)
+
+    return result
 
 
 @router.get("/search", response_model=SoftwareListResponse)
@@ -83,7 +105,24 @@ async def search_software(
 ):
     """
     Search software by name or description.
+    Cached for 5 minutes to improve performance.
     """
+    # Generate cache key
+    cache_key = Cache._generate_key(
+        "software:search",
+        q=q,
+        category=category,
+        platform=platform,
+        page=page,
+        per_page=per_page
+    )
+
+    # Try to get from cache
+    cached_result = Cache.get(cache_key)
+    if cached_result is not None:
+        return cached_result
+
+    # Query database
     query = db.query(Software).filter(
         Software.is_curated == True,
         Software.is_active == True,
@@ -108,7 +147,7 @@ async def search_software(
     offset = (page - 1) * per_page
     items = query.offset(offset).limit(per_page).all()
 
-    return SoftwareListResponse(
+    result = SoftwareListResponse(
         items=items,
         total=total,
         page=page,
@@ -116,27 +155,59 @@ async def search_software(
         total_pages=ceil(total / per_page) if total > 0 else 0
     )
 
+    # Cache the result for 5 minutes
+    Cache.set(cache_key, result, ttl=300)
+
+    return result
+
 
 @router.get("/categories", response_model=List[str])
 async def list_categories(db: Session = Depends(get_db)):
     """
     List all unique software categories.
+    Cached for 30 minutes as categories rarely change.
     """
+    cache_key = "software:categories"
+
+    # Try to get from cache
+    cached_result = Cache.get(cache_key)
+    if cached_result is not None:
+        return cached_result
+
+    # Query database
     categories = db.query(Software.category).filter(
         Software.is_curated == True,
         Software.is_active == True,
         Software.category.isnot(None)
     ).distinct().all()
 
-    return [cat[0] for cat in categories if cat[0]]
+    result = [cat[0] for cat in categories if cat[0]]
+
+    # Cache for 30 minutes (categories rarely change)
+    Cache.set(cache_key, result, ttl=1800)
+
+    return result
 
 
 @router.get("/tags", response_model=List[SoftwareTagResponse])
 async def list_tags(db: Session = Depends(get_db)):
     """
     List all software tags.
+    Cached for 30 minutes as tags rarely change.
     """
+    cache_key = "software:tags"
+
+    # Try to get from cache
+    cached_result = Cache.get(cache_key)
+    if cached_result is not None:
+        return cached_result
+
+    # Query database
     tags = db.query(SoftwareTag).all()
+
+    # Cache for 30 minutes
+    Cache.set(cache_key, tags, ttl=1800)
+
     return tags
 
 
@@ -148,7 +219,23 @@ async def get_software(
 ):
     """
     Get software details by ID.
+    Cached for 10 minutes for curated software.
     """
+    # Only cache curated software (custom software needs real-time access)
+    cache_key = f"software:detail:{software_id}"
+    cached_result = Cache.get(cache_key)
+
+    if cached_result is not None:
+        # Verify access for custom software from cache
+        if not cached_result.is_curated:
+            if not current_user or cached_result.created_by != current_user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access denied"
+                )
+        return cached_result
+
+    # Query database
     software = db.query(Software).filter(Software.id == software_id).first()
 
     if not software:
@@ -164,6 +251,9 @@ async def get_software(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied"
             )
+    else:
+        # Only cache curated software for 10 minutes
+        Cache.set(cache_key, software, ttl=600)
 
     return software
 
@@ -177,7 +267,21 @@ async def get_installation_methods(
     """
     Get installation methods for a software.
     Optionally filter by platform.
+    Cached for 10 minutes.
     """
+    # Generate cache key
+    cache_key = Cache._generate_key(
+        "software:methods",
+        software_id=software_id,
+        platform=platform
+    )
+
+    # Try to get from cache
+    cached_result = Cache.get(cache_key)
+    if cached_result is not None:
+        return cached_result
+
+    # Query database
     query = db.query(InstallationMethod).filter(
         InstallationMethod.software_id == software_id
     )
@@ -191,6 +295,10 @@ async def get_installation_methods(
         )
 
     methods = query.order_by(InstallationMethod.priority.desc()).all()
+
+    # Cache for 10 minutes
+    Cache.set(cache_key, methods, ttl=600)
+
     return methods
 
 
@@ -221,6 +329,7 @@ async def create_custom_software(
 ):
     """
     Create a custom software entry.
+    Invalidates related caches.
     """
     software = Software(
         name=software_data.name,
@@ -235,6 +344,9 @@ async def create_custom_software(
     db.add(software)
     db.commit()
     db.refresh(software)
+
+    # Invalidate software list cache for this user
+    # (Custom software doesn't affect curated lists, so we don't need to clear those)
 
     return software
 
@@ -272,6 +384,7 @@ async def update_custom_software(
 ):
     """
     Update custom software.
+    Invalidates related caches.
     """
     software = db.query(Software).filter(
         Software.id == software_id,
@@ -300,6 +413,10 @@ async def update_custom_software(
     db.commit()
     db.refresh(software)
 
+    # Invalidate cache for this software
+    Cache.delete(f"software:detail:{software_id}")
+    Cache.delete_pattern(f"software:methods:{software_id}*")
+
     return software
 
 
@@ -311,6 +428,7 @@ async def delete_custom_software(
 ):
     """
     Delete custom software.
+    Invalidates related caches.
     """
     software = db.query(Software).filter(
         Software.id == software_id,
@@ -327,6 +445,10 @@ async def delete_custom_software(
     db.delete(software)
     db.commit()
 
+    # Invalidate all caches related to this software
+    Cache.delete(f"software:detail:{software_id}")
+    Cache.delete_pattern(f"software:methods:{software_id}*")
+
     return None
 
 
@@ -341,6 +463,7 @@ async def create_installation_method(
 ):
     """
     Add installation method to custom software.
+    Invalidates method cache.
     """
     # Verify software exists and user owns it
     software = db.query(Software).filter(
@@ -364,6 +487,9 @@ async def create_installation_method(
     db.commit()
     db.refresh(method)
 
+    # Invalidate method cache for this software
+    Cache.delete_pattern(f"software:methods:{software_id}*")
+
     return method
 
 
@@ -377,6 +503,7 @@ async def update_installation_method(
 ):
     """
     Update installation method for custom software.
+    Invalidates method cache.
     """
     # Verify software and method exist and user owns them
     software = db.query(Software).filter(
@@ -410,6 +537,9 @@ async def update_installation_method(
     db.commit()
     db.refresh(method)
 
+    # Invalidate method cache for this software
+    Cache.delete_pattern(f"software:methods:{software_id}*")
+
     return method
 
 
@@ -422,6 +552,7 @@ async def delete_installation_method(
 ):
     """
     Delete installation method from custom software.
+    Invalidates method cache.
     """
     # Verify software and method exist and user owns them
     software = db.query(Software).filter(
@@ -449,5 +580,8 @@ async def delete_installation_method(
 
     db.delete(method)
     db.commit()
+
+    # Invalidate method cache for this software
+    Cache.delete_pattern(f"software:methods:{software_id}*")
 
     return None
