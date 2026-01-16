@@ -1,8 +1,11 @@
 """
-Database seeder for populating curated software catalog.
+Database seeder for populating curated software catalog and collections.
 """
 from sqlalchemy.orm import Session
 from app.models.software import Software, InstallationMethod
+from app.models.collection import SoftwareCollection, CollectionSoftware
+from app.models.user import User
+import uuid
 
 
 def seed_software(db: Session):
@@ -306,10 +309,136 @@ def seed_software(db: Session):
     print(f"Seeded {len(software_list)} software packages")
 
 
+def seed_collections(db: Session):
+    """
+    Seed the database with common software collections/templates.
+    """
+    # Get or create a system user for public collections
+    system_user = db.query(User).filter(User.email == "system@cloudpcsetup.local").first()
+    if not system_user:
+        system_user = User(
+            id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
+            email="system@cloudpcsetup.local",
+            username="System",
+            oauth_provider="system",
+            oauth_id="system",
+            is_active=True
+        )
+        db.add(system_user)
+        db.flush()
+
+    # Helper function to get software by name
+    def get_software_by_name(name: str):
+        return db.query(Software).filter(Software.name == name).first()
+
+    collections_data = [
+        {
+            "name": "Frontend Development",
+            "description": "Essential tools for modern frontend development with JavaScript/TypeScript",
+            "category": "frontend",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["Visual Studio Code", "Node.js", "Git", "Google Chrome", "Firefox"]
+        },
+        {
+            "name": "Backend Development - Python",
+            "description": "Complete stack for Python backend development",
+            "category": "backend",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["Visual Studio Code", "Python", "Git", "Docker Desktop", "Postman", "PostgreSQL"]
+        },
+        {
+            "name": "Backend Development - Node.js",
+            "description": "Complete stack for Node.js backend development",
+            "category": "backend",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["Visual Studio Code", "Node.js", "Git", "Docker Desktop", "Postman", "MongoDB Compass"]
+        },
+        {
+            "name": "Full Stack Development",
+            "description": "Everything you need for full stack web development",
+            "category": "fullstack",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["Visual Studio Code", "Node.js", "Python", "Git", "Docker Desktop", "Postman", "Google Chrome", "PostgreSQL"]
+        },
+        {
+            "name": "Data Science & ML",
+            "description": "Tools for data science, machine learning, and analytics",
+            "category": "data-science",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["Python", "Visual Studio Code", "Git", "Jupyter Notebook"]
+        },
+        {
+            "name": "DevOps Engineer",
+            "description": "Essential tools for DevOps and infrastructure management",
+            "category": "devops",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["Docker Desktop", "Git", "Visual Studio Code", "Postman", "Kubernetes"]
+        },
+        {
+            "name": "Java Development",
+            "description": "Complete Java development environment",
+            "category": "backend",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["JetBrains IntelliJ IDEA", "Git", "Docker Desktop", "Postman"]
+        },
+        {
+            "name": "Content Creator",
+            "description": "Tools for video editing, streaming, and content creation",
+            "category": "content",
+            "is_public": True,
+            "is_featured": False,
+            "software": ["OBS Studio", "VLC Media Player", "Google Chrome", "Discord"]
+        },
+        {
+            "name": "Essential Apps",
+            "description": "Must-have applications for any new PC setup",
+            "category": "essentials",
+            "is_public": True,
+            "is_featured": True,
+            "software": ["Google Chrome", "7-Zip", "VLC Media Player", "Notion", "Slack"]
+        }
+    ]
+
+    for collection_data in collections_data:
+        software_names = collection_data.pop("software")
+
+        # Create collection
+        collection = SoftwareCollection(
+            **collection_data,
+            created_by=system_user.id
+        )
+        db.add(collection)
+        db.flush()  # Get the collection ID
+
+        # Add software to collection
+        display_order = 0
+        for software_name in software_names:
+            software = get_software_by_name(software_name)
+            if software:
+                collection_software = CollectionSoftware(
+                    collection_id=collection.id,
+                    software_id=software.id,
+                    display_order=display_order
+                )
+                db.add(collection_software)
+                display_order += 1
+
+    db.commit()
+    print(f"Seeded {len(collections_data)} software collections")
+
+
 if __name__ == "__main__":
     from app.database import SessionLocal
     db = SessionLocal()
     try:
         seed_software(db)
+        seed_collections(db)
     finally:
         db.close()

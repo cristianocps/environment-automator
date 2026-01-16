@@ -102,9 +102,14 @@
       <div class="section">
         <div class="section-header">
           <h2>Software Packages ({{ selectedSoftware.length }})</h2>
-          <button @click="showSoftwareModal = true" class="btn-primary">
-            + Add Software
-          </button>
+          <div class="header-buttons">
+            <button @click="showCollectionModal = true" class="btn-secondary">
+              📦 Quick Add from Templates
+            </button>
+            <button @click="showSoftwareModal = true" class="btn-primary">
+              + Add Software
+            </button>
+          </div>
         </div>
 
         <p class="section-description">
@@ -204,6 +209,56 @@
         </div>
       </div>
     </div>
+
+    <!-- Collection Browser Modal -->
+    <div v-if="showCollectionModal" class="modal-overlay" @click="showCollectionModal = false">
+      <div class="modal-content large" @click.stop>
+        <h2>Quick Add from Templates</h2>
+        <p class="section-description">
+          Choose a pre-configured collection to quickly add multiple related software packages.
+        </p>
+
+        <!-- Collection Grid -->
+        <div v-if="loadingCollections" class="loading">
+          <p>Loading templates...</p>
+        </div>
+        <div v-else-if="collections.length === 0" class="empty-state">
+          <p>No templates available.</p>
+        </div>
+        <div v-else class="collections-grid">
+          <div
+            v-for="collection in collections"
+            :key="collection.id"
+            class="collection-card"
+          >
+            <div class="collection-header">
+              <h4>{{ collection.name }}</h4>
+              <span v-if="collection.is_featured" class="featured-badge">⭐ Featured</span>
+            </div>
+            <p>{{ collection.description }}</p>
+            <div class="collection-meta">
+              <span class="category-badge">{{ collection.category }}</span>
+              <span class="count-badge">{{ getCollectionSoftwareCount(collection.id) }} apps</span>
+            </div>
+            <div class="card-actions">
+              <button
+                @click="applyCollection(collection)"
+                class="btn-primary btn-sm"
+              >
+                Apply Template
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Actions -->
+        <div class="modal-actions">
+          <button @click="showCollectionModal = false" class="btn-secondary">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -212,6 +267,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import configurationService from '@/services/configurationService'
 import softwareService from '@/services/softwareService'
+import collectionService from '@/services/collectionService'
 
 const route = useRoute()
 const router = useRouter()
@@ -237,6 +293,12 @@ const availableSoftware = ref([])
 const loadingSoftware = ref(false)
 const softwareSearchQuery = ref('')
 let searchTimeout = null
+
+// Collection modal state
+const showCollectionModal = ref(false)
+const collections = ref([])
+const loadingCollections = ref(false)
+const collectionDetails = ref({}) // Store details/counts for each collection
 
 // Drag and drop state
 const draggedIndex = ref(null)
@@ -418,10 +480,63 @@ const handleDragEnd = () => {
   dragOverIndex.value = null
 }
 
+// Collection methods
+const fetchCollections = async () => {
+  try {
+    loadingCollections.value = true
+
+    const response = await collectionService.listCollections({
+      per_page: 50,
+      featured_only: false
+    })
+
+    collections.value = response.items || []
+
+    // Fetch details for each collection to get software count
+    for (const collection of collections.value) {
+      try {
+        const details = await collectionService.getCollection(collection.id)
+        collectionDetails.value[collection.id] = details
+      } catch (err) {
+        console.error(`Error fetching collection ${collection.id}:`, err)
+      }
+    }
+  } catch (err) {
+    console.error('Error fetching collections:', err)
+  } finally {
+    loadingCollections.value = false
+  }
+}
+
+const getCollectionSoftwareCount = (collectionId) => {
+  const details = collectionDetails.value[collectionId]
+  return details?.software_count || 0
+}
+
+const applyCollection = async (collection) => {
+  try {
+    const configId = route.params.id
+    const updated = await collectionService.applyToConfiguration(configId, collection.id)
+
+    // Update selected software list
+    selectedSoftware.value = updated
+
+    // Close modal
+    showCollectionModal.value = false
+
+    // Show success message (you could add a toast notification here)
+    console.log(`Applied collection: ${collection.name}`)
+  } catch (err) {
+    console.error('Error applying collection:', err)
+    error.value = err.message
+  }
+}
+
 // Lifecycle
 onMounted(() => {
   fetchConfiguration()
   fetchSoftwareCatalog()
+  fetchCollections()
 })
 </script>
 
@@ -768,5 +883,87 @@ onMounted(() => {
 .btn-sm {
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
+}
+
+/* Collection Styles */
+.header-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.collections-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 1rem 0;
+}
+
+.collection-card {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 1.5rem;
+  transition: all 0.2s;
+  background: white;
+}
+
+.collection-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+.collection-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  margin-bottom: 0.75rem;
+}
+
+.collection-header h4 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.featured-badge {
+  background: #ffd700;
+  color: #000;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.collection-card p {
+  margin: 0 0 1rem 0;
+  font-size: 0.875rem;
+  color: #666;
+  min-height: 3rem;
+}
+
+.collection-meta {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.category-badge {
+  background: #e3f2fd;
+  color: #1976d2;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.count-badge {
+  background: #f5f5f5;
+  color: #666;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 </style>

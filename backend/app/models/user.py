@@ -33,6 +33,7 @@ class User(Base):
     # Relationships
     software = relationship("Software", back_populates="creator", foreign_keys="Software.created_by")
     configurations = relationship("Configuration", back_populates="user", cascade="all, delete-orphan")
+    software_collections = relationship("SoftwareCollection", back_populates="creator", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<User {self.email}>"

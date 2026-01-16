@@ -13,6 +13,7 @@ from app.dependencies import get_current_user
 from app.models.user import User
 from app.models.configuration import Configuration, ConfigurationSoftware
 from app.models.software import Software, InstallationMethod
+from app.models.collection import SoftwareCollection, CollectionSoftware
 from app.schemas.configuration import (
     ConfigurationResponse,
     ConfigurationDetailResponse,
@@ -26,6 +27,7 @@ from app.schemas.configuration import (
     ConfigurationSoftwareUpdate,
     SoftwareOrderUpdate
 )
+from app.schemas.collection import ApplyCollectionRequest
 from app.utils.security import generate_configuration_token
 from app.cache import Cache
 
@@ -545,3 +547,103 @@ async def update_software_order(
     ).order_by(ConfigurationSoftware.install_order).all()
 
     return updated_software
+
+
+@router.post("/{config_id}/apply-collection", response_model=List[ConfigurationSoftwareResponse], status_code=status.HTTP_201_CREATED)
+async def apply_collection_to_configuration(
+    config_id: str,
+    apply_request: ApplyCollectionRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Apply a software collection to a configuration.
+    Adds all software from the collection to the configuration.
+    """
+    # Verify configuration ownership
+    configuration = db.query(Configuration).filter(
+        Configuration.id == config_id,
+        Configuration.user_id == current_user.id
+    ).first()
+
+    if not configuration:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Configuration not found"
+        )
+
+    # Verify collection exists and access
+    collection = db.query(SoftwareCollection).filter(
+        SoftwareCollection.id == apply_request.collection_id
+    ).first()
+
+    if not collection:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Collection not found"
+        )
+
+    # Check access to collection
+    if not collection.is_public and collection.created_by != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied to this collection"
+        )
+
+    # Get software from collection
+    collection_software = db.query(CollectionSoftware).filter(
+        CollectionSoftware.collection_id == apply_request.collection_id
+    ).order_by(CollectionSoftware.display_order).all()
+
+    if not collection_software:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Collection is empty"
+        )
+
+    # Determine starting order
+    if apply_request.starting_order is not None:
+        current_order = apply_request.starting_order
+    else:
+        # Get max order from existing software
+        max_order = db.query(func.max(ConfigurationSoftware.install_order)).filter(
+            ConfigurationSoftware.configuration_id == config_id
+        ).scalar()
+        current_order = (max_order or -1) + 1
+
+    # Add each software from collection
+    added_software = []
+    for item in collection_software:
+        # Check if already added
+        existing = db.query(ConfigurationSoftware).filter(
+            ConfigurationSoftware.configuration_id == config_id,
+            ConfigurationSoftware.software_id == item.software_id
+        ).first()
+
+        if not existing:
+            # Add software to configuration
+            config_software = ConfigurationSoftware(
+                configuration_id=config_id,
+                software_id=item.software_id,
+                install_order=current_order
+            )
+            db.add(config_software)
+            added_software.append(config_software)
+            current_order += 1
+
+    db.commit()
+
+    # Refresh added items
+    for item in added_software:
+        db.refresh(item)
+
+    # Invalidate cache
+    Cache.delete(f"config:detail:{config_id}")
+    Cache.delete(f"config:software:{config_id}")
+
+    # Return all software in configuration
+    all_software = db.query(ConfigurationSoftware).filter(
+        ConfigurationSoftware.configuration_id == config_id
+    ).order_by(ConfigurationSoftware.install_order).all()
+
+    return all_software
