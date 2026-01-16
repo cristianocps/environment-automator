@@ -15,6 +15,7 @@ def seed_software(db: Session):
     software_list = [
         # Development Tools
         {
+            "identifier": "microsoft.vscode",
             "name": "Visual Studio Code",
             "description": "Free source-code editor with support for debugging, syntax highlighting, and extensions",
             "category": "development",
@@ -27,6 +28,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "git.git",
             "name": "Git",
             "description": "Distributed version control system for tracking changes in source code",
             "category": "development",
@@ -40,6 +42,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "nodejs.nodejs",
             "name": "Node.js",
             "description": "JavaScript runtime built on Chrome's V8 engine",
             "category": "development",
@@ -52,6 +55,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "python.python",
             "name": "Python",
             "description": "High-level programming language for general-purpose programming",
             "category": "development",
@@ -64,6 +68,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "docker.desktop",
             "name": "Docker Desktop",
             "description": "Platform for developing, shipping, and running applications in containers",
             "category": "development",
@@ -75,6 +80,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "postman.postman",
             "name": "Postman",
             "description": "API development and testing platform",
             "category": "development",
@@ -87,6 +93,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "jetbrains.intellij",
             "name": "JetBrains IntelliJ IDEA",
             "description": "Integrated development environment for Java and other languages",
             "category": "development",
@@ -100,6 +107,7 @@ def seed_software(db: Session):
 
         # Browsers
         {
+            "identifier": "google.chrome",
             "name": "Google Chrome",
             "description": "Fast and secure web browser",
             "category": "browser",
@@ -112,6 +120,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "mozilla.firefox",
             "name": "Mozilla Firefox",
             "description": "Free and open-source web browser",
             "category": "browser",
@@ -124,6 +133,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "microsoft.edge",
             "name": "Microsoft Edge",
             "description": "Modern web browser from Microsoft",
             "category": "browser",
@@ -137,6 +147,7 @@ def seed_software(db: Session):
 
         # Communication
         {
+            "identifier": "slack.slack",
             "name": "Slack",
             "description": "Team communication and collaboration platform",
             "category": "communication",
@@ -149,6 +160,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "discord.discord",
             "name": "Discord",
             "description": "Voice, video, and text communication platform",
             "category": "communication",
@@ -161,6 +173,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "zoom.zoom",
             "name": "Zoom",
             "description": "Video conferencing and online meetings platform",
             "category": "communication",
@@ -174,6 +187,7 @@ def seed_software(db: Session):
 
         # Productivity
         {
+            "identifier": "notion.notion",
             "name": "Notion",
             "description": "All-in-one workspace for notes, docs, and collaboration",
             "category": "productivity",
@@ -185,6 +199,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "obsidian.obsidian",
             "name": "Obsidian",
             "description": "Powerful knowledge base that works on top of local Markdown files",
             "category": "productivity",
@@ -196,6 +211,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "1password.1password",
             "name": "1Password",
             "description": "Password manager and secure digital vault",
             "category": "security",
@@ -209,6 +225,7 @@ def seed_software(db: Session):
 
         # Media
         {
+            "identifier": "videolan.vlc",
             "name": "VLC Media Player",
             "description": "Free and open-source multimedia player",
             "category": "media",
@@ -221,6 +238,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "spotify.spotify",
             "name": "Spotify",
             "description": "Digital music streaming service",
             "category": "media",
@@ -235,6 +253,7 @@ def seed_software(db: Session):
 
         # Utilities
         {
+            "identifier": "7zip.7zip",
             "name": "7-Zip",
             "description": "File archiver with high compression ratio",
             "category": "utility",
@@ -245,6 +264,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "winrar.winrar",
             "name": "WinRAR",
             "description": "File archiver utility for Windows",
             "category": "utility",
@@ -255,6 +275,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "gnu.wget",
             "name": "wget",
             "description": "Command-line utility for downloading files from the web",
             "category": "utility",
@@ -267,6 +288,7 @@ def seed_software(db: Session):
             ]
         },
         {
+            "identifier": "curl.curl",
             "name": "curl",
             "description": "Command-line tool for transferring data with URLs",
             "category": "utility",
@@ -327,9 +349,9 @@ def seed_collections(db: Session):
         db.add(system_user)
         db.flush()
 
-    # Helper function to get software by name
-    def get_software_by_name(name: str):
-        return db.query(Software).filter(Software.name == name).first()
+    # Helper function to get software by identifier
+    def get_software_by_identifier(identifier: str):
+        return db.query(Software).filter(Software.identifier == identifier).first()
 
     collections_data = [
         {
@@ -338,7 +360,7 @@ def seed_collections(db: Session):
             "category": "frontend",
             "is_public": True,
             "is_featured": True,
-            "software": ["Visual Studio Code", "Node.js", "Git", "Google Chrome", "Firefox"]
+            "software": ["microsoft.vscode", "nodejs.nodejs", "git.git", "google.chrome", "mozilla.firefox"]
         },
         {
             "name": "Backend Development - Python",
@@ -346,7 +368,7 @@ def seed_collections(db: Session):
             "category": "backend",
             "is_public": True,
             "is_featured": True,
-            "software": ["Visual Studio Code", "Python", "Git", "Docker Desktop", "Postman", "PostgreSQL"]
+            "software": ["microsoft.vscode", "python.python", "git.git", "docker.desktop", "postman.postman", "postgresql.postgresql"]
         },
         {
             "name": "Backend Development - Node.js",
@@ -354,7 +376,7 @@ def seed_collections(db: Session):
             "category": "backend",
             "is_public": True,
             "is_featured": True,
-            "software": ["Visual Studio Code", "Node.js", "Git", "Docker Desktop", "Postman", "MongoDB Compass"]
+            "software": ["microsoft.vscode", "nodejs.nodejs", "git.git", "docker.desktop", "postman.postman", "mongodb.compass"]
         },
         {
             "name": "Full Stack Development",
@@ -362,7 +384,7 @@ def seed_collections(db: Session):
             "category": "fullstack",
             "is_public": True,
             "is_featured": True,
-            "software": ["Visual Studio Code", "Node.js", "Python", "Git", "Docker Desktop", "Postman", "Google Chrome", "PostgreSQL"]
+            "software": ["microsoft.vscode", "nodejs.nodejs", "python.python", "git.git", "docker.desktop", "postman.postman", "google.chrome", "postgresql.postgresql"]
         },
         {
             "name": "Data Science & ML",
@@ -370,7 +392,7 @@ def seed_collections(db: Session):
             "category": "data-science",
             "is_public": True,
             "is_featured": True,
-            "software": ["Python", "Visual Studio Code", "Git", "Jupyter Notebook"]
+            "software": ["python.python", "microsoft.vscode", "git.git", "jupyter.notebook"]
         },
         {
             "name": "DevOps Engineer",
@@ -378,7 +400,7 @@ def seed_collections(db: Session):
             "category": "devops",
             "is_public": True,
             "is_featured": True,
-            "software": ["Docker Desktop", "Git", "Visual Studio Code", "Postman", "Kubernetes"]
+            "software": ["docker.desktop", "git.git", "microsoft.vscode", "postman.postman", "kubernetes.kubectl"]
         },
         {
             "name": "Java Development",
@@ -386,7 +408,7 @@ def seed_collections(db: Session):
             "category": "backend",
             "is_public": True,
             "is_featured": True,
-            "software": ["JetBrains IntelliJ IDEA", "Git", "Docker Desktop", "Postman"]
+            "software": ["jetbrains.intellij", "git.git", "docker.desktop", "postman.postman"]
         },
         {
             "name": "Content Creator",
@@ -394,7 +416,7 @@ def seed_collections(db: Session):
             "category": "content",
             "is_public": True,
             "is_featured": False,
-            "software": ["OBS Studio", "VLC Media Player", "Google Chrome", "Discord"]
+            "software": ["obs.studio", "videolan.vlc", "google.chrome", "discord.discord"]
         },
         {
             "name": "Essential Apps",
@@ -402,12 +424,12 @@ def seed_collections(db: Session):
             "category": "essentials",
             "is_public": True,
             "is_featured": True,
-            "software": ["Google Chrome", "7-Zip", "VLC Media Player", "Notion", "Slack"]
+            "software": ["google.chrome", "7zip.7zip", "videolan.vlc", "notion.notion", "slack.slack"]
         }
     ]
 
     for collection_data in collections_data:
-        software_names = collection_data.pop("software")
+        software_identifiers = collection_data.pop("software")
 
         # Create collection
         collection = SoftwareCollection(

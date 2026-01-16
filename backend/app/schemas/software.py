@@ -67,6 +67,7 @@ class InstallationMethodResponse(InstallationMethodBase):
 
 class SoftwareBase(BaseModel):
     """Base schema for software."""
+    identifier: str = Field(..., min_length=1, max_length=255, description="Unique identifier (e.g., 'microsoft.vscode')")
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
     category: Optional[str] = Field(None, max_length=100)
@@ -81,6 +82,7 @@ class SoftwareCreate(SoftwareBase):
 
 class SoftwareUpdate(BaseModel):
     """Schema for updating software."""
+    identifier: Optional[str] = Field(None, min_length=1, max_length=255)
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
     category: Optional[str] = None

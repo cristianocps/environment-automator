@@ -14,6 +14,7 @@ class Software(Base):
     __tablename__ = "software"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    identifier = Column(String(255), unique=True, nullable=False, index=True)  # e.g., "microsoft.vscode"
     name = Column(String(255), nullable=False)
     description = Column(Text)
     category = Column(String(100), index=True)
