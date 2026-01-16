@@ -15,7 +15,14 @@ from app.database import Base
 from app.config import settings
 
 # Import all models here so Alembic can detect them
-# from app.models import user, software, configuration, installation, dotfile
+# This is critical for autogenerate to work
+from app.models import (
+    user,
+    software,
+    configuration,
+    collection,
+    installation
+)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
